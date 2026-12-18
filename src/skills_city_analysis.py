@@ -164,3 +164,58 @@ plt.savefig(
 )
 
 plt.show()
+
+# ==========================================
+# TOP 15 CITIES BY DATA & AI JOB POSTINGS
+# ==========================================
+
+city_data_ai_counts = (
+    data_ai_jobs["city_clean"]
+    .dropna()
+    .value_counts()
+    .head(15)
+    .sort_values(ascending=True)
+)
+
+plt.figure(figsize=(12, 8))
+
+bars = plt.barh(
+    city_data_ai_counts.index,
+    city_data_ai_counts.values
+)
+
+# Add posting counts
+for bar in bars:
+    width = bar.get_width()
+
+    plt.text(
+        width + 5,
+        bar.get_y() + bar.get_height() / 2,
+        f"{int(width):,}",
+        va="center",
+        fontsize=9
+    )
+
+plt.title(
+    "Top 15 Indian Cities by Data & AI Job Postings",
+    fontsize=15,
+    fontweight="bold"
+)
+
+plt.xlabel("Number of Job Postings")
+plt.ylabel("City")
+
+plt.grid(axis="x", linestyle="--", alpha=0.4)
+plt.tight_layout()
+
+output_path = "reports/figures/top_15_data_ai_cities.png"
+
+plt.savefig(
+    output_path,
+    dpi=300,
+    bbox_inches="tight"
+)
+
+plt.show()
+
+print(f"City chart saved successfully: {output_path}")

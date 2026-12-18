@@ -36,6 +36,7 @@ CITY_MAPPING = {
     "Trichy": "Tiruchirappalli",
     "Tuticorin": "Thoothukudi",
     "Pondicherry": "Puducherry",
+    "Delhi Ncr": "Delhi NCR",
 }
 DELHI_NCR = [
     "Delhi", "Delhi Ncr", "Noida", "Greater Noida",
