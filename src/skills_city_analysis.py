@@ -25,193 +25,142 @@ python_city_counts = (
 print("\n========== TOP 15 CITIES FOR PYTHON JOBS ==========")
 print(python_city_counts)
 
-target_skills = [
+
+# ==========================================
+# DATA & AI JOB CLASSIFICATION
+# ==========================================
+
+# 1. Jobs explicitly classified as Data & AI
+category_mask = (
+    df["category"]
+    .fillna("")
+    .str.strip()
+    .str.lower() == "data & ai"
+)
+
+# 2. Jobs classified under the data role
+role_mask = (
+    df["role"]
+    .fillna("")
+    .str.strip()
+    .str.lower() == "data"
+)
+
+# 3. Jobs mentioning specific Data & AI skills
+data_ai_skill_terms = [
     "machine learning",
-    "data analysis",
-    "power bi",
     "deep learning",
-    "artificial intelligence"
+    "artificial intelligence",
+    "data analysis",
+    "data modeling",
+    "power bi"
 ]
 
-skill_pattern = "|".join(target_skills)
+target_skills = data_ai_skill_terms
 
-print(skill_pattern)
-
-df["has_data_ai_skills"] = (
+skills_normalized = (
     df["skills"]
     .fillna("")
-    .str.contains(
-        skill_pattern,
-        case=False
+    .str.lower()
+    .str.split("|")
+)
+
+skill_mask = skills_normalized.apply(
+    lambda job_skills: any(
+        skill.strip() in data_ai_skill_terms
+        for skill in job_skills
     )
 )
-print(df["has_data_ai_skills"].value_counts())
 
-data_ai_jobs = df[
-    df["has_data_ai_skills"] == True
-]
-
-data_ai_city_counts = (
-    data_ai_jobs
-    .groupby("city_clean")
-    .size()
-    .sort_values(ascending=False)
-    .head(15)
+# Combine the three classification methods
+df["has_data_ai_skills"] = (
+    category_mask | role_mask | skill_mask
 )
 
-print("\n========== TOP 15 CITIES FOR DATA & AI JOBS ==========")
-print(data_ai_city_counts)
+data_ai_jobs = df[df["has_data_ai_skills"]].copy()
+
+# Display classification results
+print("\n========== DATA & AI CLASSIFICATION ==========")
+
+print("Category matches:", category_mask.sum())
+print("Data role matches:", role_mask.sum())
+print("Relevant skill matches:", skill_mask.sum())
 
 print(
-    "Total Data & AI job postings:",
-    df["has_data_ai_skills"].sum()
+    "Total unique Data & AI jobs:",
+    len(data_ai_jobs)
 )
 
-# Total job postings per city
-total_city_counts = (
-    df
-    .groupby("city_clean")
-    .size()
-    .sort_values(ascending=False)
+print("\n========== DATA & AI JOBS BY CITY ==========")
+
+print(
+    data_ai_jobs["city_clean"]
+    .value_counts()
+    .head(15)
 )
-
-print("\n========== TOTAL JOB POSTINGS BY CITY ==========")
-print(total_city_counts.head(15))
-
-# Combine total jobs and Data & AI jobs
-city_percentage_df = pd.DataFrame({
-    "total_jobs": total_city_counts,
-    "data_ai_jobs": data_ai_jobs.groupby("city_clean").size()
-})
-
-city_percentage_df = city_percentage_df.fillna(0)
-
-city_percentage_df["data_ai_percentage"] = (
-    city_percentage_df["data_ai_jobs"]
-    / city_percentage_df["total_jobs"]
-) * 100
-
-# Filter cities with at least 100 job postings
-city_percentage_df = city_percentage_df[
-    city_percentage_df["total_jobs"] >= 100
-]
-
-city_percentage_df = city_percentage_df.sort_values(
-    by="data_ai_percentage",
-    ascending=False
-)
-
-# Exclude non-city location categories
-city_chart_df = city_percentage_df.drop(
-    index=["Anywhere In India"],
-    errors="ignore"
-)
-
-# Select top 10 cities by Data & AI percentage
-top_cities = city_chart_df.head(10)
-
-plt.figure(figsize=(10, 7))
-
-plt.barh(
-    top_cities.index,
-    top_cities["data_ai_percentage"]
-)
-
-plt.xlabel("Data & AI Jobs (%)")
-plt.ylabel("City")
-plt.title("Data & AI Job Share by City")
-
-plt.gca().invert_yaxis()
-plt.tight_layout()
-
-plt.savefig(
-    "reports/data_ai_job_share_by_city.png",
-    dpi=300,
-    bbox_inches="tight"
-)
-
-print("Data & AI percentage chart saved successfully!")
-
-city_percentage_df = city_percentage_df.sort_values(
-    by="data_ai_percentage",
-    ascending=False
-)
-
-print("\n========== DATA & AI JOB PERCENTAGE BY CITY ==========")
-print(city_percentage_df.head(15).round(2))
+# ==========================================
+# CITY-WISE DATA & AI SKILL DEMAND
+# ==========================================
 
 city_skill_data = {}
 
 for skill in target_skills:
-    skill_jobs = df[
-        df["skills"].fillna("").str.contains(
-            skill,
-            case=False,
-            regex=False
-        )
-    ]
-    skill_city_counts = (
-        skill_jobs
-        .groupby("city_clean")
-        .size()
-        .sort_values(ascending=False)
-        .head(15)
-    )
-    city_skill_data[skill] = skill_city_counts
-comparison_df = pd.DataFrame(city_skill_data)
-comparison_df = comparison_df.fillna(0)
 
-comparison_df["total_skill_postings"] = comparison_df.sum(axis=1)
+    skill_mask = df["skills"].fillna("").apply(
+        lambda x: skill in [
+            s.strip().lower() for s in x.split("|")
+        ]
+    )
+
+    skill_jobs = df[skill_mask]
+
+    city_skill_data[skill] = (
+        skill_jobs.groupby("city_clean").size()
+    )
+
+comparison_df = pd.DataFrame(city_skill_data).fillna(0)
+
+comparison_df["total_skill_postings"] = (
+    comparison_df.sum(axis=1)
+)
 
 comparison_df = comparison_df.sort_values(
-    by="total_skill_postings",
+    "total_skill_postings",
     ascending=False
 )
-print("\n========== DATA & AI SKILL DEMAND BY CITY ==========")
-print(comparison_df)
 
-plt.figure(figsize=(10, 7))
+print("\n========== CITY-WISE DATA & AI SKILL DEMAND ==========")
+print(comparison_df.head(15))
 
-plt.barh(
-    comparison_df.index,
-    comparison_df["total_skill_postings"]
+# ==========================================
+# DATA & AI SKILL DEMAND HEATMAP
+# ==========================================
+
+import seaborn as sns
+
+heatmap_data = comparison_df.drop(
+    columns="total_skill_postings"
+).head(15)
+
+plt.figure(figsize=(12, 8))
+
+sns.heatmap(
+    heatmap_data,
+    annot=True,
+    fmt=".0f",
+    cmap="YlGnBu"
 )
 
-plt.xlabel("Combined Data & AI Skill Mentions")
 plt.title("Data & AI Skill Demand by City")
+plt.xlabel("Skills")
+plt.ylabel("Cities")
 
-plt.gca().invert_yaxis()
 plt.tight_layout()
 
 plt.savefig(
-    "reports/city_skill_demand.png",
+    "reports/city_skill_demand_heatmap.png",
     dpi=300,
     bbox_inches="tight"
 )
-
-print("Chart saved successfully!")
-
-skills = (
-    df["skills"]
-    .dropna()
-    .str.split("|")
-    .explode()
-    .str.strip()
-    .str.lower()
-)
-
-search_skills = [
-    "machine learning",
-    "data analysis",
-    "power bi",
-    "deep learning",
-    "artificial intelligence"
-]
-
-print("\n========== DATA & AI SKILL COUNTS ==========")
-
-for skill in search_skills:
-    count = (skills == skill).sum()
-    print(f"{skill}: {count}")
 
 plt.show()
